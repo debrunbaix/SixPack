@@ -1,0 +1,19 @@
+[project]
+name = "sixpack"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Sasha Deroubaix", email = "sasha.deroubaix@synacktiv.com" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "typer>=0.29.3",
+]
+
+[project.scripts]
+sixpack = "sixpack.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.12.17,<0.13.0"]
+build-backend = "uv_build"
