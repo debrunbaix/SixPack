@@ -61,3 +61,6 @@ profile.json.gz
 .codex/skills/*
 !.codex/skills/load-github-action-thread/
 !.codex/skills/load-github-action-thread/**
+
+#test files with wordlists
+test_files/
