@@ -36,7 +36,7 @@ class StatSummary:
 @dataclass
 class StatsAggregator:
     total: int = 0
-    lengths: Counter[int] = field(default_factory=Counter)
+    masks: Counter[int] = field(default_factory=Counter)
     charsets: Counter[str] = field(default_factory=Counter)
     min_counts: dict[CharType, int] = field(default_factory=dict)
     max_counts: dict[CharType, int] = field(default_factory=dict)
