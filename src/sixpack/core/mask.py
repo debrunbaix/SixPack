@@ -1,6 +1,7 @@
 from sixpack.core.charset import CharType, classify
 from dataclasses import dataclass
 from collections import Counter
+from collections.abc import Iterable
 
 
 _TOKEN = {
@@ -33,13 +34,31 @@ class Mask:
     optindex: float
 
 
+@dataclass(frozen=True)
+class MasksResult:
+    masks: tuple[Mask, ...]
+    covered: int
+    total: int
+    total_time: float
+
+    @property
+    def count(self) -> int:
+        return len(self.masks)
+
+    @property
+    def coverage(self) -> float:
+        if self.total == 0:
+            return 0.0
+        return self.covered / self.total
+
+
 def mask(password: str) -> str:
     mask = "".join(_TOKEN[classify(c)] for c in password)
     #TODO: hybrid mask
     return mask
 
 
-def complexity(mask: str, custom_lens=None) -> int:
+def complexity(mask: str, custom_lens: dict[str, int] | None = None) -> int:
     lens = _COMPLEXITY | custom_lens if custom_lens else _COMPLEXITY
     mask = mask.replace('?', '')
     result = 1
@@ -60,7 +79,7 @@ def optindex_get(c: int, occurrence: int) -> float:
     return 1 - c / occurrence
 
 
-def make_mask(mask: str, occurrence: int, pps: int, custom_lens=None) -> Mask:
+def make_mask(mask: str, occurrence: int, pps: int, custom_lens: dict[str, int] | None = None) -> Mask:
     c = complexity(mask, custom_lens)
     return Mask(
         mask=mask,
@@ -68,33 +87,30 @@ def make_mask(mask: str, occurrence: int, pps: int, custom_lens=None) -> Mask:
         occurrence=occurrence,
         complexity=c,
         time_seconds=time_seconds_get(c, pps),
-        optindex=optindex_get(c, occurrence)
+        optindex=optindex_get(c, occurrence),
     )
 
 
 _KEYS = {
     "optindex": lambda m: m.optindex,
     "occurrence": lambda m: m.occurrence,
-    "complexity": lambda m: m.complexity,
+    "complexity": lambda m: -m.complexity,
 }
 
 
 class MaskGen:
-    def __init__(self, pps: int, custom_lens=None, target_time: float | None = None):
+    def __init__(self, pps: int, custom_lens: dict[str, int] | None = None, target_time: float | None = None):
         self.pps = pps
         self.custom_lens = custom_lens
         self.target_time = target_time
         self._occ: Counter[str] = Counter()
 
-
     def add(self, mask: str, occurrence: int) -> None:
         self._occ[mask] += occurrence
-
 
     @property
     def total_occurrence(self) -> int:
         return sum(self._occ.values())
-
 
     @staticmethod
     def _keep(mask: Mask, minlength, maxlength, minoccurrence, maxoccurrence,
@@ -109,28 +125,36 @@ class MaskGen:
         if maxtime is not None and mask.time_seconds > maxtime: return False
         return True
 
-
     def generate(self, sorting: str = "optindex", *,
                  minlength=None, maxlength=None,
                  minoccurrence=None, maxoccurrence=None,
                  mincomplexity=None, maxcomplexity=None,
-                 mintime=None, maxtime=None) -> List[Mask]:
-        masks = []
-        for mask, occurrence in self._occ.items():
-            masks.append(make_mask(mask, occurrence, self.pps, self.custom_lens))
+                 mintime=None, maxtime=None) -> MasksResult:
+        masks = [make_mask(m, o, self.pps, self.custom_lens) for m, o in self._occ.items()]
+        kept = [
+            m for m in masks
+            if self._keep(m, minlength, maxlength, minoccurrence, maxoccurrence,
+                          mincomplexity, maxcomplexity, mintime, maxtime)
+        ]
+        kept.sort(key=_KEYS[sorting], reverse=True)
+        return self._collect(kept)
 
-        filtered_masks = []
-        for mask in masks:
-            if self._keep(mask, minlength, maxlength, minoccurrence, maxoccurrence,
-                          mincomplexity, maxcomplexity, mintime, maxtime):
-                filtered_masks.append(mask)
+    def check(self, masks: Iterable[str]) -> MasksResult:
+        selected = [
+            make_mask(m.strip(), self._occ[m.strip()], self.pps, self.custom_lens)
+            for m in masks
+            if m.strip() in self._occ
+        ]
+        return self._collect(selected)
 
-        filtered_masks.sort(key=_KEYS[sorting], reverse=True)
-
-        out, acc = [], 0.0
-        for mask in filtered_masks:
-            out.append(mask)
-            acc += mask.time_seconds
-            if self.target_time is not None and acc > self.target_time: break
-
-        return out
+    def _collect(self, masks: list[Mask]) -> MasksResult:
+        out: list[Mask] = []
+        covered = 0
+        total_time = 0.0
+        for m in masks:
+            out.append(m)
+            covered += m.occurrence
+            total_time += m.time_seconds
+            if self.target_time is not None and total_time > self.target_time:
+                break
+        return MasksResult(masks=tuple(out), covered=covered, total=self.total_occurrence, total_time=total_time)

@@ -36,11 +36,11 @@ class StatSummary:
 @dataclass
 class StatsAggregator:
     total: int = 0
-    masks: Counter[int] = field(default_factory=Counter)
+    lengths: Counter[int] = field(default_factory=Counter)
     charsets: Counter[str] = field(default_factory=Counter)
+    masks: Counter[str] = field(default_factory=Counter)
     min_counts: dict[CharType, int] = field(default_factory=dict)
     max_counts: dict[CharType, int] = field(default_factory=dict)
-    masks: Counter[str] = field(default_factory=Counter)
 
     def record(self, password: str) -> None:
         self.total += 1
@@ -61,8 +61,8 @@ class StatsAggregator:
             lengths = Counter(self.lengths),
             charsets = Counter(self.charsets),
             masks = Counter(self.masks),
-            min_counts = Counter(self.min_counts),
-            max_counts = Counter(self.max_counts),
+            min_counts = dict(self.min_counts),
+            max_counts = dict(self.max_counts),
         )
 
 
