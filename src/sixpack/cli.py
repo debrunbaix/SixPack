@@ -2,6 +2,7 @@ import typer
 
 from sixpack import __version__
 from sixpack.commands.statsgen import statsgen
+from sixpack.commands.maskgen import maskgen
 
 
 app = typer.Typer(
@@ -11,6 +12,7 @@ app = typer.Typer(
 )
 
 app.command()(statsgen)
+app.command()(maskgen)
 
 
 @app.command()

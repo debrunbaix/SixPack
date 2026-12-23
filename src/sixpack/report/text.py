@@ -2,13 +2,11 @@ from sixpack.core.stats import StatSummary
 from sixpack.core.charset import CharType
 from collections import Counter
 from pathlib import Path
-from rich.console import Console
 from rich.table import Table
 from rich.panel import Panel
 from rich import box
 
-
-console = Console()
+from sixpack.report import console
 
 
 _LABELS = {

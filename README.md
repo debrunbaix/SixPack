@@ -42,6 +42,12 @@ uv sync
 
 Run via `uv run sixpack`.
 
+Tests live in `tests/` and are pytest-compatible. Without pytest installed, run them with:
+
+```bash
+uv run python -m tests
+```
+
 ## Usage
 
 ### `statsgen`: analyze a password list
@@ -108,12 +114,46 @@ Sample output:
 ╰──────────────────────────────────┴───────┴───────╯
 ```
 
+### `maskgen`: generate optimized Hashcat mask attacks
+
+`maskgen` consumes the masks CSV produced by `statsgen --output-masks`, computes the complexity and the estimated cracking time of every mask, filters and sorts them, and writes a ready-to-use Hashcat mask list.
+
+```bash
+sixpack maskgen <masks.csv> [OPTIONS]
+```
+
+Options:
+
+| Flag                                          | Description                                       |
+|-----------------------------------------------|---------------------------------------------------|
+| `-t`, `--target-time N`                       | Stop once the total cracking time exceeds N seconds |
+| `-o`, `--output-masks FILE`                   | Save the mask list (one mask per line)            |
+| `--minlength N` / `--maxlength N`             | Filter by mask length                             |
+| `--minoccurrence N` / `--maxoccurrence N`     | Filter by mask occurrence                         |
+| `--mincomplexity N` / `--maxcomplexity N`     | Filter by mask complexity                         |
+| `--mintime N` / `--maxtime N`                 | Filter by mask runtime (seconds)                  |
+| `--sort {optindex,occurrence,complexity}`     | Sorting mode (default: `optindex`)                |
+| `--checkmasks MASKS`                          | Check the coverage of a comma-separated mask list |
+| `--checkmasks-file FILE`                      | Same, from a file (one mask per line)             |
+| `--pps N`                                     | Cracking speed in passwords per second (default: `1e9`) |
+| `--custom-charset1-len` ... `--custom-charset4-len` | Size of the custom charsets used by `?1`..`?4` |
+
+#### Example
+
+```bash
+sixpack statsgen rockyou.txt --minlength 8 -o masks.csv
+sixpack maskgen masks.csv --target-time 86400 -o masks.hcmask
+
+# How much of the wordlist do my hand-picked masks cover?
+sixpack maskgen masks.csv --checkmasks '?u?l?l?l?l?l?d,?l?l?l?l?l?d?d'
+```
+
 ## Roadmap
 
 SixPack will ultimately ship six commands, mirroring and extending the original `pack` toolkit:
 
 - [x] **`statsgen`** password list statistics (lengths, charsets, complexity, masks)
-- [ ] **`maskgen`** generate optimized Hashcat mask attacks from `statsgen` output
+- [x] **`maskgen`** generate optimized Hashcat mask attacks from `statsgen` output
 - [ ] **`policygen`** generate masks matching a password policy
 - [ ] **`rulegen`** infer base words and Hashcat rules from passwords
 - [ ] **new tools**
